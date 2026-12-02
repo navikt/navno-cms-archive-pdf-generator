@@ -1,0 +1,27 @@
+name: PR checks
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: Build and test the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Without the cache, as the deploys build it, so that it has the newest Debian packages
+      - name: Build the image
+        run: docker build --pull --no-cache --tag navno-cms-archive-pdf-generator:pr .
+
+      # pdftotext and pdffonts, which the smoke test reads the PDF with
+      - name: Install poppler-utils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      - name: Smoke test
+        run: scripts/smoke-test.sh navno-cms-archive-pdf-generator:pr

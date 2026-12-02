@@ -1,0 +1,50 @@
+# Builds the image, pushes it, and runs the smoke test on the image that was pushed.
+# Shared by deploy.dev.yml and build-deploy-prod.yml. Callers need `permissions: { contents: read, id-token: write }`
+# and `secrets: inherit`.
+name: Build the image
+on:
+  workflow_call:
+    inputs:
+      image-suffix:
+        description: Added to the name of the image, such as dev-deploy or release-main.
+        type: string
+        required: true
+    outputs:
+      image:
+        description: The image that was pushed and tested.
+        value: ${{ jobs.build.outputs.image }}
+
+jobs:
+  build:
+    name: Build, push and test the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build and push the image
+        id: image
+        uses: nais/docker-build-push@v0
+        with:
+          team: navno
+          project_id: ${{ vars.NAIS_MANAGEMENT_PROJECT_ID }}
+          identity_provider: ${{ secrets.NAIS_WORKLOAD_IDENTITY_PROVIDER }}
+          image_suffix: ${{ inputs.image-suffix }}
+          # With the cache, the layer that upgrades the Debian packages would be reused, and no new packages fetched
+          no_cache: true
+
+      # pdftotext and pdffonts, which the smoke test reads the PDF with
+      - name: Install poppler-utils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      # The test runs on the image that was pushed, so it tests the image that is deployed
+      - name: Smoke test
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: scripts/smoke-test.sh "$IMAGE"

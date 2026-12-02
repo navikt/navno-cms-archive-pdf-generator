@@ -1,0 +1,4 @@
+# The apps that may call the PDF app. In dev, the XP viewer, so that the app can be tried from it before the new viewer
+# exists. A caller also has to list this app under accessPolicy.outbound in its own Nais file.
+callers:
+  - navno-xp-archive

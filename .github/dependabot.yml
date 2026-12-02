@@ -1,0 +1,32 @@
+version: 2
+
+updates:
+  # The Gotenberg image in the Dockerfile. Dependabot updates the tag and the digest, and the PR checks run the smoke
+  # test on the new version.
+  - package-ecosystem: 'docker'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'Europe/Oslo'
+    open-pull-requests-limit: 10
+    pull-request-branch-name:
+      separator: '-'
+    cooldown:
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 7
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'Europe/Oslo'
+    open-pull-requests-limit: 10
+    pull-request-branch-name:
+      separator: '-'
+    groups:
+      actions:
+        patterns: ['*']

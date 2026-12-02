@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="no">
+	<head>
+		<meta charset="utf-8" />
+		<title>Testside for PDF</title>
+		<style>
+			/* The first @font-face rule of src/archive.css in navno-cms-archive-ingestion */
+			@font-face {
+				font-family: 'Source Sans 3';
+				font-style: normal;
+				font-weight: 400 650;
+				font-display: swap;
+				src: url('https://cdn.nav.no/aksel/fonts/SourceSans3-normal.woff2') format('woff2');
+				unicode-range:
+					U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+					U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+			}
+
+			/* A monospace font, so that the smoke test can tell from the fonts of the PDF that Source Sans 3 was not loaded */
+			body {
+				font-family: 'Source Sans 3', monospace;
+			}
+
+			/* A weight that the font has, and no marker on the <summary>, so that all the text is in Source Sans 3 */
+			h1,
+			h2 {
+				font-weight: 600;
+			}
+
+			summary {
+				list-style: none;
+			}
+
+			/* The rule of archive.css that prints a closed <details> with its content */
+			@media print {
+				details::details-content {
+					content-visibility: visible;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Testside for PDF</h1>
+			<details>
+				<summary><h2>En lukket details</h2></summary>
+				<p>Teksten i en lukket details.</p>
+			</details>
+		</main>
+		<!-- CHROMIUM_DISABLE_JAVASCRIPT is on, so this text is not in the PDF -->
+		<script>
+			document.querySelector('main').append('Skriptet har lagt til denne teksten.');
+		</script>
+	</body>
+</html>

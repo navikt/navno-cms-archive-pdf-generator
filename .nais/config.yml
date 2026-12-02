@@ -1,0 +1,44 @@
+---
+apiVersion: nais.io/v1alpha1
+kind: Application
+metadata:
+  name: navno-cms-archive-pdf-generator
+  namespace: navno
+  labels:
+    team: navno
+spec:
+  image: {{image}}
+  # Gotenberg's port
+  port: 3000
+  # Answers when Gotenberg and Chromium are up
+  liveness:
+    path: /health
+  readiness:
+    path: /health
+  replicas:
+    min: 1
+    max: 2
+  # Nais uses 5 seconds before it sends SIGTERM. Gotenberg then waits up to 30 seconds for the conversions it has
+  # started (GOTENBERG_GRACEFUL_SHUTDOWN_DURATION), and no conversion takes longer than 30 seconds (API_TIMEOUT).
+  terminationGracePeriodSeconds: 40
+  # The memory is what team fager's Gotenberg app has. Neither the memory nor the CPU that a conversion uses has been
+  # measured. Gotenberg's settings are in the Dockerfile, so that the smoke test runs the image with them.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+  # No ingress. Only the apps in `callers` in vars-<environment>.yml can call the app, from inside the cluster
+  accessPolicy:
+  {{#if callers}}
+    inbound:
+      rules:
+      {{#each callers as |app|}}
+        - application: {{app}}
+      {{/each}}
+  {{/if}}
+    # The font that archive.css loads. CHROMIUM_ALLOW_LIST in the Dockerfile lets Chromium load nothing else
+    outbound:
+      external:
+        - host: cdn.nav.no
