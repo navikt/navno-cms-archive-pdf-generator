@@ -8,9 +8,9 @@ PDF with Chromium, run as an app on Nais. The repository has no code of its own.
 `PLAN-pdf-service.md` in `navno-cms-archive-supplemental`. The template was team fager's Gotenberg app,
 `ekspertbistand-gotenberg9` in navikt/ekspertbistand.
 
-**Nothing has been run yet.** On 2026-12-02 the image had not been built, the smoke test had not run, and the app had
-not been deployed. The files were checked in two ways only: the YAML was parsed, and the Nais template was rendered for
-each environment.
+**The app has not been deployed.** On 2026-12-02 the workflows built and pushed the image four times, and the smoke test
+failed each time: the allow list blocked the font, so the PDF had the fallback font. The two other checks passed. The
+allow list was corrected the same day, and an image with the correction has not been built yet.
 
 ## Files
 
@@ -48,10 +48,21 @@ each environment.
     newest packages, and not a newer base image.
   - curl is removed, as fager does. It is in the image for Docker's health checks only, and Nais uses HTTP probes.
 - **Chromium loads only the files in the request and the font on `cdn.nav.no`.** `CHROMIUM_ALLOW_LIST` in the
-  Dockerfile lists the two. `accessPolicy.outbound` lets the pod reach `cdn.nav.no` and no other host. A document is
+  Dockerfile allows them, and `accessPolicy.outbound` lets the pod reach `cdn.nav.no` and no other host. A document is
   archived HTML, and nothing in it should make the app fetch anything from anywhere. If `archive.css` in
   navno-cms-archive-ingestion loads its font from another URL, change both: the allow list, so that Chromium may load
   it, and `outbound`, so that the pod can reach the host.
+  - **The font takes two entries in the allow list, because Gotenberg 9 checks a URL in two places.** Chromium's
+    traffic goes through a proxy in Gotenberg, which sees only the host of an HTTPS request, and checks it as
+    `https://cdn.nav.no/`. Gotenberg also checks each request in Chromium, with its full URL. `^https://cdn\.nav\.no/$`
+    passes the proxy, and `^https://cdn\.nav\.no/aksel/fonts/` passes the check in Chromium, which blocks any other
+    file on `cdn.nav.no`. The first allow list had only the URL of the font, so the proxy blocked the font. The smoke
+    test found it on 2026-12-02.
+  - **Each entry starts with `^` and a literal URL, and ends the host with `/`.** The entries are separated by commas.
+    Gotenberg warns when it starts about an entry that may match more than intended. It warned about the first list,
+    `^(file:///tmp/|https://cdn\.nav\.no/aksel/fonts/).*`, because its two branches don't start the same way.
+  - **`^file:///tmp/` is for the files that a request sends with the page.** Gotenberg doesn't check the page itself
+    against the list, and it only lets a page load files from the directory of its own request.
 - **JavaScript is off.** The documents from the new archive have no scripts. A script that is still in an archived page,
   such as a page in one of today's viewers, must not run while the page is converted.
 - **Gotenberg calls no URL that a request gives.** `API_DISABLE_DOWNLOAD_FROM` turns off `downloadFrom`, which fetches
@@ -95,8 +106,11 @@ each environment.
 - **The refresh deploys prod only, as in the team's other repositories.** Dev has the packages of the last "Deploy to
   dev".
 - **In a deploy, the smoke test runs on the image that was pushed.** `nais/docker-build-push` builds and pushes the
-  image, and the test then runs on it. So it tests the image that is deployed. An image that fails the test stays in
-  the registry, but it is not deployed.
+  image, and the test then runs on it. So it tests the image that is deployed. The runner pulls it with the action's
+  login to the registry. An image that fails the test stays in the registry, but it is not deployed.
+- **On GitHub, a failed smoke test writes why as annotations.** One has the reason, and one has Gotenberg's warnings,
+  which name each URL that it blocked. The page of a run shows its annotations to everyone. The log of a step is shown
+  only to those who are signed in, and `gh` can read it only with a token that is authorized for navikt's SSO.
 - **What a request must have is in README.md.** Gotenberg's defaults differ: Letter paper, no backgrounds, and no wait
   until the network is idle, which can print the page before the font has loaded.
 
@@ -104,12 +118,9 @@ each environment.
 
 - **How long a conversion takes, and how much memory and CPU it uses.** The resources in `.nais/config.yml` are guesses
   until that has been measured. It is step 2 of the plan.
-- **Whether the smoke test passes.** It has not been run.
-  - If the PDF has the fallback font, the allow list or the wait for the network is wrong.
-  - If the text of the closed `<details>` is missing, the image's Chromium is older than 131, or the request didn't ask
-    for print media.
-- **Whether the runner can pull the image that `nais/docker-build-push` pushed.** The smoke test in a deploy assumes
-  that the action's login to the registry lasts for the rest of the job.
+- **Whether the smoke test passes with the corrected allow list.** Before the correction, its two other checks passed,
+  with Gotenberg 9.10.3 and Chromium 156 from Debian 13. If the PDF still has the fallback font, Gotenberg's warnings
+  name the URL that it blocked.
 
 ## Comments
 

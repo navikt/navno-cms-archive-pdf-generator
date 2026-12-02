@@ -24,8 +24,10 @@ ENV HOME=/tmp
 # The documents have no scripts, and a script in an archived page must not run
 ENV CHROMIUM_DISABLE_JAVASCRIPT=true
 # Chromium may load the files of the request, which Gotenberg puts under /tmp, and the font that archive.css loads.
-# Nothing else. .nais/config.yml lets the pod reach cdn.nav.no and no other host.
-ENV CHROMIUM_ALLOW_LIST='^(file:///tmp/|https://cdn\.nav\.no/aksel/fonts/).*'
+# Nothing else. .nais/config.yml lets the pod reach cdn.nav.no and no other host. The entries are separated by commas,
+# and the font takes two, because Gotenberg checks it twice: its proxy sees only the host of an HTTPS request, as
+# https://cdn.nav.no/, and its check of each request in Chromium sees the full URL.
+ENV CHROMIUM_ALLOW_LIST='^file:///tmp/,^https://cdn\.nav\.no/$,^https://cdn\.nav\.no/aksel/fonts/'
 # Two conversions at a time, in the 2 GiB that the pod has. Gotenberg's default is 6.
 ENV CHROMIUM_MAX_CONCURRENCY=2
 # Both make Gotenberg call a URL that the request gives: downloadFrom fetches files, and a webhook sends the PDF

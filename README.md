@@ -53,6 +53,7 @@ The workflows are the same as in team navno's other repositories:
 
 Each deploy builds the image, runs the smoke test on it, and deploys it if the test passes. The workflow "PR checks"
 builds the image and runs the smoke test on each pull request, also on those from Dependabot, which updates Gotenberg.
+When the test fails, the page of the run shows why in its annotations, also to those who are not signed in to GitHub.
 
 Before the first deploy:
 

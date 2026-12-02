@@ -14,11 +14,25 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 container="pdf-generator-smoke-test-$$"
 
+# On GitHub, writes an annotation: annotate <error|warning> <title> <message>. The page of a run shows its annotations
+# to everyone, and the log of a step only to those who are signed in.
+annotate() {
+	[ "${GITHUB_ACTIONS:-}" = true ] && [ -n "$3" ] || return 0
+	local message="$3"
+	# Unquoted, because bash 3.2 on macOS keeps quotes in a replacement, and bash 5 removes them
+	message="${message//\%/%25}"
+	message="${message//$'\r'/%0D}"
+	message="${message//$'\n'/%0A}"
+	echo "::$1 title=$2::$message"
+}
+
 finish() {
 	local status=$?
 	if [ "$status" -ne 0 ]; then
 		echo "--- The log of Gotenberg" >&2
 		docker logs "$container" >&2 || true
+		# Gotenberg logs a URL that it blocks as a warning, so they are the first place to look
+		annotate warning "Gotenberg's warnings" "$(docker logs "$container" 2>&1 | grep -E '"level":"(warn|error)"' || true)"
 	fi
 	docker rm --force "$container" > /dev/null 2>&1 || true
 	rm -rf "$work"
@@ -27,6 +41,7 @@ trap finish EXIT
 
 fail() {
 	echo "FAILED: $*" >&2
+	annotate error "The smoke test failed" "$*"
 	exit 1
 }
 
