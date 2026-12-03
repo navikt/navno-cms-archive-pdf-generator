@@ -13,9 +13,11 @@ Converts an HTML document to a PDF, for the viewer of the CMS archive.
 
 ## Call it
 
-Only the apps in `callers` in `.nais/vars-dev.yml` and `.nais/vars-prod.yml` can call the app. Each of them also has to
-list `navno-cms-archive-pdf-generator` under `accessPolicy.outbound.rules` in its own Nais file. Inside the namespace the
-URL is `http://navno-cms-archive-pdf-generator`. The app has no ingress.
+Only the apps in `callers` in `.nais/vars-dev.yml` and `.nais/vars-prod.yml` can call the app from inside the cluster.
+Each of them also has to list `navno-cms-archive-pdf-generator` under `accessPolicy.outbound.rules` in its own Nais
+file. Inside the namespace the URL is `http://navno-cms-archive-pdf-generator`. In dev the app also has the URL
+`https://navno-cms-archive-pdf-generator.intern.dev.nav.no`, which answers machines on naisdevice: see
+[Try it in dev](#try-it-in-dev). The app has no ingress in prod.
 
 A request sends the document as the file `index.html`:
 
@@ -39,6 +41,69 @@ Two more things a request can have, and neither has been tried here:
   `pageNumber` and `totalPages`. It loads no stylesheets in these two files, so their styles have to be inline.
 - **PDF/A-2b**, with `--form-string 'stages=[{"op":"remediate","profile":"PDF/A-2b"}]'`. That is how team fager gets
   PDF/A-2b from their Gotenberg app.
+
+## Try it in dev
+
+From a machine on naisdevice, convert an archived page with the app in dev. None of these commands has been run against
+the app yet.
+
+**1. Make the document**, in navno-cms-archive-ingestion. The quickest way parses a page from the site, and makes the
+same document as the viewer makes from a snapshot of that page:
+
+```bash
+node src/cli.ts parse https://www.nav.no/aap --document > page.html
+```
+
+To convert a snapshot that the archive in dev has, read it and the stylesheet from OpenSearch. naisdevice has to have
+access to Aiven in dev. `nais app env navno-cms-archive-ingestion --environment dev-gcp --team navno` shows the name of
+the secret with the variables `OPEN_SEARCH_*`, in the column `Source`:
+
+```bash
+secret=<the name after Secret/>
+```
+
+```bash
+json="$(nais secret get "$secret" --environment dev-gcp --team navno --with-values --output json --reason 'Converting a snapshot with the PDF app')"
+export OPEN_SEARCH_URI="$(jq -r '.data[] | select(.key == "OPEN_SEARCH_URI").value' <<< "$json")"
+export OPEN_SEARCH_USERNAME="$(jq -r '.data[] | select(.key == "OPEN_SEARCH_USERNAME").value' <<< "$json")"
+export OPEN_SEARCH_PASSWORD="$(jq -r '.data[] | select(.key == "OPEN_SEARCH_PASSWORD").value' <<< "$json")"
+```
+
+The URLs of ten pages that the archive has:
+
+```bash
+curl --silent --fail --user "$OPEN_SEARCH_USERNAME:$OPEN_SEARCH_PASSWORD" "$OPEN_SEARCH_URI/ingestion-pages-v1/_search?q=status:page&size=10" | jq -r '.hits.hits[]._source.lastSeenUrl'
+```
+
+The latest snapshot of one of them, and the stylesheet. The pages in dev have the origin `https://www.ekstern.dev.nav.no`:
+
+```bash
+curl --silent --fail --user "$OPEN_SEARCH_USERNAME:$OPEN_SEARCH_PASSWORD" --header 'Content-Type: application/json' --data '{"size":1,"query":{"bool":{"filter":[{"term":{"url":"https://www.ekstern.dev.nav.no/aap"}},{"term":{"status":"page"}}]}},"sort":[{"number":"desc"}],"_source":["html","title","lang"]}' "$OPEN_SEARCH_URI/ingestion-snapshots-v1/_search" | jq '.hits.hits[0]._source' > snapshot.json
+```
+
+```bash
+curl --silent --fail --user "$OPEN_SEARCH_USERNAME:$OPEN_SEARCH_PASSWORD" "$OPEN_SEARCH_URI/ingestion-state-v1/_doc/stylesheet" | jq -r '._source.css' > archive.css
+```
+
+Then make the document with `renderDocument()`, as the viewer will:
+
+```bash
+node --input-type=module --eval "
+import { readFileSync } from 'node:fs';
+import { renderDocument } from './src/parser.ts';
+const page = JSON.parse(readFileSync('snapshot.json', 'utf8'));
+process.stdout.write(renderDocument(page, { css: readFileSync('archive.css', 'utf8'), details: 'open' }));
+" > page.html
+```
+
+**2. Convert it.** The command writes the status and the time the conversion took:
+
+```bash
+curl --form 'files=@page.html;filename=index.html' --form-string emulatedMediaType=print --form-string paperWidth=8.27in --form-string paperHeight=11.69in --form-string printBackground=true --form-string skipNetworkIdleEvent=false --output page.pdf --write-out '%{http_code} in %{time_total} seconds\n' https://navno-cms-archive-pdf-generator.intern.dev.nav.no/forms/chromium/convert/html
+```
+
+**3. Look at the PDF.** It should have the content of every accordion, and the font Source Sans 3. `pdffonts page.pdf`
+lists the fonts. If the answer is not 200, `page.pdf` has Gotenberg's message instead of a PDF.
 
 ## Deploy
 

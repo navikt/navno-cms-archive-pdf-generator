@@ -18,7 +18,7 @@ allow list was corrected the same day, and an image with the correction has not 
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `Dockerfile`                                  | The Gotenberg image: pinned, with Debian's newest packages, and with Gotenberg's settings                        |
 | `.nais/config.yml`                            | The app on Nais. A Handlebars template, with the variables in `vars-dev.yml` and `vars-prod.yml`                 |
-| `.nais/vars-dev.yml`, `.nais/vars-prod.yml`   | The apps that may call the app in each environment                                                               |
+| `.nais/vars-dev.yml`, `.nais/vars-prod.yml`   | The apps that may call the app in each environment, and the ingress in dev                                       |
 | `.github/workflows/build.yml`                 | Builds and pushes the image, and runs the smoke test on it. `build-deploy-prod.yml` and `deploy.dev.yml` call it |
 | `.github/workflows/build-deploy-prod.yml`     | Builds main and deploys it to prod. `deploy.prod.yml` and `base-image-refresh.yml` call it                       |
 | `.github/workflows/deploy.prod.yml`           | Deploys main to prod at each push to main, and makes a release on GitHub                                         |
@@ -73,9 +73,15 @@ allow list was corrected the same day, and an image with the correction has not 
 - **Two of fager's settings are left at Gotenberg's defaults.** Those are `CHROMIUM_DENY_LIST` (`file:` URLs outside
   `/tmp`) and `CHROMIUM_RESTART_AFTER` (a restart of Chromium after 100 conversions). fager sets both to the same
   values as the defaults.
-- **Only the apps in `callers` can call the app, and only from inside the cluster.** The app has no ingress, and
-  Gotenberg has no login. In dev the XP viewer (`navno-xp-archive`) is a caller, so that the app can be tried from it.
-  In prod there is no caller yet.
+- **In prod, only the apps in `callers` can call the app, and only from inside the cluster.** Gotenberg has no login,
+  so the app has no ingress in prod. In prod there is no caller yet. In dev the XP viewer (`navno-xp-archive`) is a
+  caller.
+- **In dev, the app also has an ingress on `intern.dev.nav.no`, so that it can be tried from a laptop.** That domain
+  answers only machines on naisdevice. The rules in `accessPolicy.inbound` don't apply to traffic through an ingress,
+  so anyone on naisdevice can convert a document with the app in dev. That was added on 2026-12-03, to try the app
+  with pages from the archive before a viewer calls it. Before that, nothing outside the cluster could reach the app,
+  and only the XP viewer could call it. The ingresses are in `vars-<environment>.yml`, and `vars-prod.yml` has none.
+  README.md shows the commands, under "Try it in dev".
 - **A pod gets 40 seconds to stop.** Nais uses 5 seconds before it sends SIGTERM. Gotenberg then waits up to 30 seconds
   for the conversions it has started (`GOTENBERG_GRACEFUL_SHUTDOWN_DURATION`), and a conversion can take up to 30
   seconds (`API_TIMEOUT`). With Nais's default of 30 seconds, Gotenberg would have 25 of its 30 seconds.

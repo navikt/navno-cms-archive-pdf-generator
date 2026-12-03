@@ -29,7 +29,16 @@ spec:
       memory: 1Gi
     limits:
       memory: 2Gi
-  # No ingress. Only the apps in `callers` in vars-<environment>.yml can call the app, from inside the cluster
+  # In dev only, an ingress on intern.dev.nav.no, so that a document can be converted from a machine on naisdevice.
+  # Gotenberg has no login, so prod has no ingress.
+  {{#if ingresses}}
+  ingresses:
+  {{#each ingresses as |ingress|}}
+    - {{ingress}}
+  {{/each}}
+  {{/if}}
+  # Only the apps in `callers` in vars-<environment>.yml can call the app from inside the cluster. These rules don't
+  # apply to the ingress.
   accessPolicy:
   {{#if callers}}
     inbound:
