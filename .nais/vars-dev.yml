@@ -2,6 +2,7 @@
 # exists. A caller also has to list this app under accessPolicy.outbound in its own Nais file.
 callers:
   - navno-xp-archive
+  - navno-cms-archive-viewer
 # Answers machines on naisdevice, so that the app can be tried from a laptop. README.md shows how.
 ingresses:
   - https://navno-cms-archive-pdf-generator.intern.dev.nav.no
