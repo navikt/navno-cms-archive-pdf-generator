@@ -1,10 +1,16 @@
 version: 2
 
+registries:
+  npm-github-packages:
+    type: npm-registry
+    url: https://npm.pkg.github.com
+    token: ${{secrets.READER_TOKEN}}
+
 updates:
-  # The Gotenberg image in the Dockerfile. Dependabot updates the tag and the digest, and the PR checks run the smoke
-  # test on the new version.
-  - package-ecosystem: 'docker'
+  - package-ecosystem: 'npm'
     directory: '/'
+    registries:
+      - npm-github-packages
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -17,6 +23,12 @@ updates:
       semver-major-days: 14
       semver-minor-days: 7
       semver-patch-days: 7
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    groups:
+      minor-and-patch:
+        update-types: ['minor', 'patch']
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
@@ -24,9 +36,12 @@ updates:
       day: 'monday'
       time: '09:00'
       timezone: 'Europe/Oslo'
-    open-pull-requests-limit: 10
     pull-request-branch-name:
       separator: '-'
+    open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: 'pnpm/action-setup'
+        versions: ['6']
     groups:
       actions:
         patterns: ['*']

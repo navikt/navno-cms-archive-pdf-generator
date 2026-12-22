@@ -117,7 +117,7 @@ The workflows are the same as in team navno's other repositories:
   has the packages from the last time this was run.
 
 Each deploy builds the image, runs the smoke test on it, and deploys it if the test passes. The workflow "PR checks"
-builds the image and runs the smoke test on each pull request, also on those from Dependabot, which updates Gotenberg.
+builds the image and runs the smoke test on each pull request, including Dependabot's grouped GitHub Actions updates.
 When the test fails, the page of the run shows why in its annotations, also to those who are not signed in to GitHub.
 
 Before the first deploy:
@@ -157,6 +157,6 @@ docker run --rm --read-only --tmpfs /tmp:rw,exec,mode=1777 --publish 3000:3000 n
 
 ## Update Gotenberg
 
-Dependabot proposes a new version of the image on Mondays, 7 days after a minor or a patch release, and 14 days after
-a major one. "PR checks" runs the smoke test on it. To try it in dev first, run "Deploy to dev" on the branch of the
-pull request. The merge deploys it to prod.
+Dependabot does not update the Gotenberg image. Update the `-chromium` tag and its matching digest together in the
+Dockerfile. "PR checks" runs the smoke test on the new image. To try it in dev first, run "Deploy to dev" on the
+pull request branch. The merge deploys it to prod.
