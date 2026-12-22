@@ -25,7 +25,7 @@ allow list was corrected the same day, and an image with the correction has not 
 | `.github/workflows/base-image-refresh.yml`    | "Refresh base image": deploys main to prod again every Sunday at 23:17                                           |
 | `.github/workflows/deploy.dev.yml`            | Started by hand. Deploys the branch it is run on to dev                                                          |
 | `.github/workflows/pr-checks.yml`             | Builds the image, and runs the smoke test on it, for each pull request                                           |
-| `.github/dependabot.yml`                      | Proposes new versions of the image and of the actions every Monday                                               |
+| `.github/dependabot.yml`                      | Groups GitHub Actions updates on Mondays. There is no npm job because this repository has no `package.json`    |
 | `scripts/smoke-test.sh`                       | Runs the image the way Nais runs it, converts `test/document.html`, and checks the PDF                           |
 | `test/document.html`                          | The page that the smoke test converts                                                                            |
 
@@ -36,10 +36,11 @@ allow list was corrected the same day, and an image with the correction has not 
   fager has them in their Nais file.
 - **The image is Gotenberg's `-chromium` variant, pinned with its tag and its digest.**
   - The variant leaves out LibreOffice, which the archive doesn't use.
-  - With the digest, every build uses the same image until Dependabot proposes another.
-  - The version is the newest that was at least three days old, as pnpm requires in the other repositories of the
-    archive (`minimumReleaseAge`). On 2026-12-02 that was 9.10.3.
-  - Dependabot waits 7 days after a minor or a patch release, and 14 days after a major one.
+  - With the digest, every build uses the same base image until the pin changes.
+  - The initial version, 9.10.3, was the newest that had been out for at least three days, matching the
+    `minimumReleaseAge` used by pnpm in the other archive repositories.
+  - The shared Dependabot configuration has no Docker entry. Update the tag and digest together in the Dockerfile
+    and let the pull request smoke test check the new image.
 - **The image is built without the cache, and it upgrades Debian's packages.** Gotenberg's releases come out later than
   Debian's security updates, and Chromium is one of Debian's packages.
   - With the cache, the layer with `apt-get upgrade` would be reused, and the image would keep the packages of its
